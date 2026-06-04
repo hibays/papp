@@ -103,20 +103,25 @@ class EnvOwMgr(object) :
 
 
 class exangeDirMgr(object) :#TODO: A way to map folders
-	def __init__(self) :
-		...
+	def __init__(self, mapList: Dict[str, str]) :
+		self.mapList = mapList
+		self.mappedPath = []
 
-	def make_map(self, target, link) :
-		...
+	def make_map(self, target, junction) :
+		return lun.make_junction(target, junction)
 
 	def __enter__(self):
-		self.mapPath = []
+		for target, junction in self.mapList.items() :
+			ec = self.make_map(target, junction)
+			if ec != 0 :
+				raise OSError(f'Create junction {junction} failed with error code {ec}')
+			self.mappedPath.append(junction)
 		return self
 
 	def __exit__(self, type, value, trace):
-		while self.mapPath :
-			target, link = self.mapPath.pop()
-			os.remove(link)
+		while self.mappedPath :
+			junction = self.mappedPath.pop()
+			os.remove(junction)
 
 
 class AppLauncher(object) :
@@ -151,8 +156,9 @@ def main() :
 
 	elif launcher.mode == AppLauncher.MODE_MAP :
 		raise NotImplementedError('Not support `map` mode yet.') #TODO: `map` mode
-		for i in conf['mapPath'] :
-			target, link = i
+		with exangeDirMgr(conf['mapPath']) :
+			launcher.launch()
+		
 	
 	env_mgr.update_env(conf['ext_env'])
 

@@ -2,7 +2,6 @@
 namespace py = pybind11;
 
 #include <filesystem>
-#include <format>
 
 #include <windows.h>
 
@@ -18,23 +17,8 @@ inline int init_os() {
 
 	m.attr("curdir") = py::str(std::filesystem::current_path().string());
 
-	m.def("getcwd", []() { return py::str(std::filesystem::current_path().string()); });
-
-	m.def("chdir", [](const std::string &path) {
-		std::error_code ec;
-		std::filesystem::current_path(path, ec);
-		if (ec) {
-			py::eval(std::format("raise OSError('{}')", ec.message()));
-		}
-	});
-
-	m.def("system", [](const char *cmd) {
-		auto code = system(cmd);
-		return code;
-	});
-
 	m.def("getenv", [](const char *name) {
-		auto size = GetEnvironmentVariable(name, NULL, 0);
+		auto size = GetEnvironmentVariable(name, nullptr, 0);
 		if (size == 0)
 			py::eval("raise KeyError('Given name not found.')");
 
@@ -43,33 +27,6 @@ inline int init_os() {
 
 		return py::str(buffer.data(), size - 1);
 	});
-
-	// Warn: 这里的 environ 行为与 CPython 不同，CPython 修改后会作用到当前进程，但是此实现不会有影响
-	m.attr("environ") = []() {
-		auto raw = GetEnvironmentStrings();
-		if (!raw) {
-			py::eval("raise OSError('GetEnvironmentStrings failed')");
-		}
-
-		py::dict env;
-
-		for (const char *p = raw; *p; ++p) {
-			const char *eq = p;
-			while (*eq && *eq != '=')
-				++eq;					 // 找到 '=' 或结尾
-			if (*eq == '=' && eq != p) { // 有正常 key
-				auto key = py::str(p, eq - p);
-				auto val = py::str(eq + 1);
-				env[key] = val;
-			}
-			// 跳到下一字符串
-			while (*p)
-				++p;
-		}
-
-		FreeEnvironmentStrings(raw);
-		return env;
-	}();
 
 	auto os_path = m.def_submodule("path");
 

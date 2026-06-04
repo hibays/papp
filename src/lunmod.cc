@@ -26,6 +26,49 @@ PYBIND11_EMBEDDED_MODULE(launcher, m) {
 		return ec.value();
 	});
 
+	m.def("make_junction", [](const char *target, const char *junction) {
+		unsigned int ec;
+		if (CreateSymbolicLink(junction, target, SYMBOLIC_LINK_FLAG_DIRECTORY)) {
+			ec = 0;
+		} else {
+			ec = GetLastError();
+		}
+		return ec;
+	});
+
+	m.def("is_junction", [](const char *path) {
+		DWORD attrs = GetFileAttributesA(path);
+
+		// 检查是否是目录类型的重新解析点
+		if (attrs == INVALID_FILE_ATTRIBUTES || !(attrs & FILE_ATTRIBUTE_DIRECTORY) ||
+			!(attrs & FILE_ATTRIBUTE_REPARSE_POINT)) {
+			return false;
+		}
+
+		// 打开文件获取重新解析点标签
+		HANDLE hFile = CreateFileA(path,
+								   0, // 不需要访问权限
+								   FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+								   FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+
+		if (hFile == INVALID_HANDLE_VALUE) {
+			return false;
+		}
+
+		BYTE buffer[sizeof(REPARSE_GUID_DATA_BUFFER) + MAXIMUM_REPARSE_DATA_BUFFER_SIZE];
+		auto *reparseData = (REPARSE_GUID_DATA_BUFFER *)buffer;
+		DWORD bytesReturned;
+
+		bool isJunction = false;
+		if (DeviceIoControl(hFile, FSCTL_GET_REPARSE_POINT, nullptr, 0, reparseData, sizeof(buffer), &bytesReturned,
+							nullptr)) {
+			isJunction = (reparseData->ReparseTag == IO_REPARSE_TAG_MOUNT_POINT);
+		}
+
+		CloseHandle(hFile);
+		return isJunction;
+	});
+
 	m.def("setenv", [](const char *name, const char *value) {
 		auto code = SetEnvironmentVariable(name, value);
 		return code;
@@ -46,7 +89,7 @@ PYBIND11_EMBEDDED_MODULE(launcher, m) {
 		SECURITY_ATTRIBUTES sa;
 		HANDLE hRead, hWrite;
 		sa.nLength = sizeof(SECURITY_ATTRIBUTES);
-		sa.lpSecurityDescriptor = NULL;
+		sa.lpSecurityDescriptor = nullptr;
 		sa.bInheritHandle = TRUE; // 使子进程继承此句柄
 
 		if (!CreatePipe(&hRead, &hWrite, &sa, 0)) { // 创建匿名管道
@@ -64,7 +107,7 @@ PYBIND11_EMBEDDED_MODULE(launcher, m) {
 		si.hStdError = hWrite;	// 将标准错误重定向到管道写端
 
 		// 启动子进程
-		if (!CreateProcess(extpath.c_str(), (char *)app_args, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si,
+		if (!CreateProcess(extpath.c_str(), (char *)app_args, nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si,
 						   &pi)) {
 			CloseHandle(hWrite);
 			CloseHandle(hRead);
@@ -75,13 +118,13 @@ PYBIND11_EMBEDDED_MODULE(launcher, m) {
 
 		for (DWORD dwBytesRead = 0;;) {
 			char tmp[257] = {0}; // 用于存储命令行输出
-			if (!ReadFile(hRead, tmp, 256, &dwBytesRead, NULL) || !dwBytesRead) {
+			if (!ReadFile(hRead, tmp, 256, &dwBytesRead, nullptr) || !dwBytesRead) {
 				CloseHandle(hRead);
 				break;
 			}
 			result += tmp;
 		}
-		
+
 		// 终止子进程
 		CloseHandle(pi.hThread);
 		TerminateProcess(pi.hProcess, 0);
@@ -103,7 +146,8 @@ PYBIND11_EMBEDDED_MODULE(launcher, m) {
 				if (dwStatus == ERROR_CANCELLED) {
 					puts("RunAS rejected by user.");
 					return py::bool_(false);
-				} else if (dwStatus == ERROR_FILE_NOT_FOUND) {
+				}
+				if (dwStatus == ERROR_FILE_NOT_FOUND) {
 					return py::bool_(false);
 				}
 			}
@@ -113,7 +157,7 @@ PYBIND11_EMBEDDED_MODULE(launcher, m) {
 		py::arg("cmd"), py::arg("runas") = py::bool_(false));
 
 	m.def("msgbox", [](const char *title, const char *text) {
-		auto code = MessageBox(NULL, text, title, MB_OK);
+		auto code = MessageBox(nullptr, text, title, MB_OK);
 
 		return code;
 	});

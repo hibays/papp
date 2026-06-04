@@ -43,3 +43,20 @@ cmake --build . --config Debug
 [**Detours**: Microsoft Research Detours Package](https://github.com/microsoft/Detours)
 
 [**icoextract**: extract icon from exe file](https://github.com/jlu5/icoextract)
+
+## 使用方法
+
+### 创建便携应用
+
+1. 打开 create_papp_wui.py 脚本
+2. 输入目标可执行文件路径
+3. 输入应用名称（可选）
+4. 输入应用图标路径（可选）
+5. 点击创建按钮
+6. 在 build 目录下即可找到便携应用
+
+### 配置应用
+
+1. 打开 build 目录下的 config.json 文件
+2. 根据需要修改配置项
+3. 保存文件

@@ -18,7 +18,7 @@ endif()
 
 # set the project name
 project(PAPP
-	VERSION 0.8.5
+	VERSION 0.8.9
 	LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 11)
@@ -26,6 +26,13 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# 区分 Windows 32/64 位
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+	set(PLATFORM x64)
+else()
+	set(PLATFORM x86)
+endif()
 
 option(EMBED_PY_SRC "Enabled Python Source Embeded or not." OFF)
 
@@ -39,9 +46,11 @@ add_executable(${PROJECT_NAME}
 	src/main.cc
 	src/utils.cc
 	src/lunmod.cc
-	src/path.cc)
+	src/path.cc
+	src/hook.cc)
 
 target_link_libraries(${PROJECT_NAME} lib::pkpy)
+target_link_libraries(${PROJECT_NAME} lib::minhook)
 
 # This option is used to enable custom icon for the executable.
 # Set it to ON, and define __CUSTOM_ICON_PATH__ to cmake
@@ -104,11 +113,11 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
 	$<TARGET_FILE:${PROJECT_NAME}>
 	${CMAKE_CURRENT_SOURCE_DIR}/)
 
-# 设置MSVC编译器的特殊处理
+# 设置MSVC编译器的 clangd 跳转特殊处理
 if(MSVC)
 	# 手动适配clangd提示，不保真... 不知道会不会有什么奇怪的问题，出问题可以翻找一下cmake的缓存看看里面存了什么
-	if(CMAKE_C_COMPILER MATCHES "cl.exe")
-		get_filename_component(VC_INCLUDE_DIR ${CMAKE_C_COMPILER} DIRECTORY)
+	if(DEFINED CMAKE_AR)
+		get_filename_component(VC_INCLUDE_DIR ${CMAKE_AR} DIRECTORY)
 		get_filename_component(VC_INCLUDE_DIR ${VC_INCLUDE_DIR} DIRECTORY)
 		get_filename_component(VC_INCLUDE_DIR ${VC_INCLUDE_DIR} DIRECTORY)
 		get_filename_component(VC_INCLUDE_DIR ${VC_INCLUDE_DIR} DIRECTORY)
@@ -140,12 +149,13 @@ if(MSVC)
 		get_filename_component(WINDOWS_KITS_10_DIR ${WINDOWS_KITS_10_DIR} DIRECTORY)
 
 		message(STATUS "WINDOWS_KITS_10_DIR: ${WINDOWS_KITS_10_DIR}")
-		include_directories(
-			BEFORE SYSTEM
-			"${WINDOWS_KITS_10_DIR}/include/${_VERSION}/um"
-			"${WINDOWS_KITS_10_DIR}/include/${_VERSION}/ucrt"
-			"${WINDOWS_KITS_10_DIR}/include/${_VERSION}/shared"
-			"${WINDOWS_KITS_10_DIR}/include/${_VERSION}/winrt"
-		)
 	endif()
+
+	include_directories(
+		BEFORE SYSTEM
+		"${WINDOWS_KITS_10_DIR}/include/${_VERSION}/um"
+		"${WINDOWS_KITS_10_DIR}/include/${_VERSION}/ucrt"
+		"${WINDOWS_KITS_10_DIR}/include/${_VERSION}/shared"
+		"${WINDOWS_KITS_10_DIR}/include/${_VERSION}/winrt"
+	)
 endif()

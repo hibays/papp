@@ -22,10 +22,10 @@ int main(int argc, char *argv[]) {
 	auto _py_code_opt = get_py_src(py_src_path.c_str());
 	if (!_py_code_opt.has_value())
 		return 1;
-	auto py_code = _py_code_opt.value();
+	const auto& py_code = _py_code_opt.value();
 #endif
 
-	auto ok = py_exec(py_code.c_str(), py_src_path.c_str(), EXEC_MODE, NULL);
+	auto ok = py_exec(py_code.c_str(), py_src_path.c_str(), EXEC_MODE, nullptr);
 	if (!ok) {
 		py_printexc();
 		return 1;
